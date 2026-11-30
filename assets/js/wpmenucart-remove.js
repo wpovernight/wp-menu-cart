@@ -3,6 +3,14 @@ jQuery(
 	function ( $ ) {
 		var removalTimers = {};
 
+		// WooCommerce replaces the cart link when it refreshes fragments (add to cart, cached fragments on page load),
+		// so give it the theme's menu link classes again, they are stored on the <li>
+		$( document.body ).on( 'wc_fragments_refreshed wc_fragments_loaded', function() {
+			$( '.wpmenucartli' ).each( function() {
+				$( this ).children( 'a' ).addClass( $( this ).attr( 'data-wpmenucart-link-classes' ) );
+			} );
+		} );
+
 		$( document.body ).on(
 			'click', '.wpmenucart-product-remove', function ( event ) {
 				event.preventDefault();
