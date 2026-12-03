@@ -422,8 +422,7 @@ if ( ! class_exists( 'WpMenuCart_Nav_Menu' ) ) :
 			$data['cart_item']->url = $data['original_url'];
 
 			$common_classes = WPO_Menu_Cart()->main->get_common_li_classes( $items_html );
-			$link_classes   = WPO_Menu_Cart()->main->get_common_link_classes( $items_html );
-			$cart_html      = WPO_Menu_Cart()->main->generate_menu_item_li( $common_classes, 'classic', $link_classes );
+			$cart_html      = WPO_Menu_Cart()->main->generate_menu_item_li( $common_classes, 'classic' );
 			$cart_html      = apply_filters( 'wpmenucart_menu_item_wrapper', $cart_html, $data['menu_slug'], $args );
 
 			return $this->match_and_replace_placeholder( $items_html, $data['marker'], $data['cart_item_id'], $cart_html, WPMENUCART_VERSION );
@@ -431,6 +430,9 @@ if ( ! class_exists( 'WpMenuCart_Nav_Menu' ) ) :
 
 		/**
 		 * Replace the cart placeholder <li> in the rendered menu HTML with the cart HTML.
+		 *
+		 * The theme has already styled the placeholder like its other menu links, so the cart link
+		 * takes over the classes of the placeholder link.
 		 *
 		 * @param  string $items_html   The HTML string of menu items.
 		 * @param  string $marker       The unique placeholder href used to locate the item.
@@ -441,16 +443,22 @@ if ( ! class_exists( 'WpMenuCart_Nav_Menu' ) ) :
 		 * @return string
 		 */
 		public function match_and_replace_placeholder( string $items_html, string $marker, int $cart_item_id, string $cart_html, string $version ): string {
+			$replace_placeholder = function ( array $matches ) use ( $cart_html ): string {
+				$link_classes = preg_match( '/<a\b[^>]*\bclass=(["\'])(.*?)\1/is', $matches[0], $link ) ? $link[2] : '';
+
+				return WPO_Menu_Cart()->main->add_link_classes( $cart_html, $link_classes );
+			};
+
 			// Match only the <li> that contains our placeholder href, without
 			// crossing into sibling <li> elements.
 			$pattern  = '/<li[^>]*>(?:(?!<li[^>]*>).)*?href=["\']' . preg_quote( $marker, '/' ) . '["\'].*?<\/li>/is';
-			$replaced = preg_replace( $pattern, $cart_html, $items_html, 1 );
+			$replaced = preg_replace_callback( $pattern, $replace_placeholder, $items_html, 1 );
 
 			// Fall back to the menu-item-{id} match in case href wasn't preserved
 			// but the walker still writes core's default id attribute.
 			if ( null === $replaced || $replaced === $items_html ) {
 				$pattern  = '/<li[^>]*>(?:(?!<li[^>]*>).)*?\bmenu-item-' . $cart_item_id . '\b[^>]*>.*?<\/li>/is';
-				$replaced = preg_replace( $pattern, $cart_html, $items_html, 1 );
+				$replaced = preg_replace_callback( $pattern, $replace_placeholder, $items_html, 1 );
 			}
 
 			if ( null === $replaced || $replaced === $items_html ) {
