@@ -3,13 +3,19 @@ jQuery(
 	function ( $ ) {
 		var removalTimers = {};
 
-		// WooCommerce replaces the cart link when it refreshes fragments (add to cart, cached fragments on page load),
-		// so give it the theme's menu link classes again, they are stored on the <li>
-		$( document.body ).on( 'wc_fragments_refreshed wc_fragments_loaded', function() {
-			$( '.wpmenucartli' ).each( function() {
+		// Every cart refresh (WooCommerce fragments, our own AJAX) replaces the cart link but not its <li>,
+		// so the theme's menu link classes stored on the <li> are added back from one place.
+		function restoreLinkClasses() {
+			$( '.wpmenucartli[data-wpmenucart-link-classes]' ).each( function() {
 				$( this ).children( 'a' ).addClass( $( this ).attr( 'data-wpmenucart-link-classes' ) );
 			} );
-		} );
+		}
+
+		// WooCommerce may have applied its cached fragments before this script ran, so its event is already gone.
+		restoreLinkClasses();
+
+		$( document.body ).on( 'wc_fragments_refreshed wc_fragments_loaded', restoreLinkClasses );
+		$( document ).on( 'wpmenucart_ajax_loaded', restoreLinkClasses );
 
 		$( document.body ).on(
 			'click', '.wpmenucart-product-remove', function ( event ) {
@@ -175,9 +181,8 @@ jQuery(
 						if ( response && response.success && response.data ) {
 							setTimeout( function() {
 								if ( response.data.menu_cart ) {
-									$( '.wpmenucartli' ).html( response.data.menu_cart ).each( function() {
-										$( this ).children( 'a' ).addClass( $( this ).attr( 'data-wpmenucart-link-classes' ) );
-									} );
+									$( '.wpmenucartli' ).html( response.data.menu_cart );
+									restoreLinkClasses();
 								}
 								if ( $slideout.length && response.data.mini_cart_slideout ) {
 									var newInnerContent = $( response.data.mini_cart_slideout ).find( '.wpmenucart-slideout__panel' ).html();
