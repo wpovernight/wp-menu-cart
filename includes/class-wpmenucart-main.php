@@ -336,7 +336,7 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 			// leave out our own classes and the ones that describe only the placeholder item (its state or submenu)
 			$is_copyable  = function ( string $link_class ): bool {
 				return ! preg_match( '/^(wpmenucart|current|active|is-active|is-open|open|selected|focus|hover)([-_].*)?$/i', $link_class )
-					&& ! preg_match( '/(^|[-_])(dropdown|has-children|parent|toggle)($|[-_])/i', $link_class );
+					&& ! preg_match( '/(^|[-_])(has-children|parent|toggle)($|[-_])/i', $link_class );
 			};
 			$link_classes = array_filter( preg_split( '/\s+/', $link_classes, -1, PREG_SPLIT_NO_EMPTY ), $is_copyable );
 			$link_classes = trim( (string) apply_filters( 'wpmenucart_menu_link_classes', implode( ' ', array_unique( $link_classes ) ) ) );
