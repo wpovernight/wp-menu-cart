@@ -157,7 +157,7 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 
 		/**
 		 * Add Menu Cart to menu.
-		 *
+		 * 
 		 * @param string $items Menu list items.
 		 *
 		 * @return string
@@ -165,7 +165,6 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 		public function add_itemcart_to_menu( string $items ): string {
 			$common_classes = $this->get_common_li_classes( $items );
 			$menu_item_li   = $this->generate_menu_item_li( $common_classes, 'classic' );
-			$menu_item_li   = $this->add_link_classes( $menu_item_li, $this->get_common_link_classes( $items ) );
 
 			if ( apply_filters( 'wpmenucart_prepend_menu_item', false ) ) {
 				$items = apply_filters( 'wpmenucart_menu_item_wrapper', $menu_item_li ) . $items;
@@ -324,72 +323,6 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 		}
 
 		/**
-		 * Get the classes that all top level menu links have in common (e.g. "menu-link" in Astra).
-		 *
-		 * Same idea as get_common_li_classes(), but for the <a> inside each top level <li>. Only the legacy
-		 * slug-based menus need this, a cart menu item copies the classes of its own placeholder link instead.
-		 *
-		 * @param  string $items nav_menu HTML containing all <li> menu items
-		 * @return string        flat (imploded) list of common classes, empty when there are none
-		 */
-		public function get_common_link_classes( string $items ): string {
-			$common_link_classes = array();
-
-			if ( '' !== trim( $items ) && class_exists( 'DOMDocument' ) && class_exists( 'DOMXPath' ) ) {
-				$libxml_previous_state = libxml_use_internal_errors( true ); // enable user error handling
-
-				$dom_items = new DOMDocument();
-				$dom_items->loadHTML( $items );
-				$xpath      = new DOMXPath( $dom_items );
-				$item_links = array(); // links of real menu items, <li class="menu-item ...">
-				$other      = array(); // links of other top level <li>s, e.g. the search toggle or cart icon a theme adds itself
-
-				foreach ( $dom_items->getElementsByTagName( 'li' ) as $li ) {
-					// the items come without a wrapping <ul>, so only submenu <li>s have a list as parent
-					if ( in_array( strtolower( $li->parentNode->nodeName ), array( 'ul', 'ol' ), true ) ) {
-						continue;
-					}
-
-					// the item's own link: a direct child, or inside a wrapper element, but never one from a submenu
-					$links = $xpath->query( './a | ./*[not(self::ul or self::ol)]//a', $li );
-
-					if ( ! $links || 0 === $links->length ) {
-						continue;
-					}
-
-					$link_classes = preg_split( '/\s+/', trim( $links->item( 0 )->getAttribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY );
-					$li_classes   = preg_split( '/\s+/', trim( $li->getAttribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY );
-
-					// never learn from a cart item that is already rendered
-					if ( in_array( 'wpmenucartli', $li_classes, true ) ) {
-						continue;
-					}
-
-					if ( in_array( 'menu-item', $li_classes, true ) ) {
-						$item_links[] = $link_classes;
-					} else {
-						$other[] = $link_classes;
-					}
-				}
-
-				libxml_clear_errors();
-				libxml_use_internal_errors( $libxml_previous_state );
-
-				// themes add extra <li>s with differently styled links, so real menu items are the reference when there are any
-				$a_classes = ! empty( $item_links ) ? $item_links : $other;
-
-				if ( ! empty( $a_classes ) ) {
-					$common_link_classes = array_shift( $a_classes );
-					foreach ( $a_classes as $a_class ) {
-						$common_link_classes = array_intersect( $common_link_classes, $a_class );
-					}
-				}
-			}
-
-			return implode( ' ', $common_link_classes );
-		}
-
-		/**
 		 * Add the theme's menu link classes to the cart link, and store them on the cart <li>.
 		 *
 		 * AJAX and fragment refreshes rebuild the link without the menu HTML, so the JS adds the classes
@@ -400,8 +333,7 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 		 * @return string
 		 */
 		public function add_link_classes( string $cart_html, string $link_classes ): string {
-			// leave out our own classes, state classes (they describe one item) and parent/dropdown classes,
-			// which would otherwise be copied when every top level item has a submenu
+			// leave out our own classes and the ones that describe only the placeholder item (its state or submenu)
 			$is_copyable  = function ( string $link_class ): bool {
 				return ! preg_match( '/^(wpmenucart|current|active|is-active|is-open|open|selected|focus|hover)([-_].*)?$/i', $link_class )
 					&& ! preg_match( '/(^|[-_])(dropdown|has-children|parent|toggle)($|[-_])/i', $link_class );
