@@ -47,3 +47,11 @@
 li.wpmenucartli a.wpmenucart-contents span{
 	display: inline-block !important;
 }
+
+/* An image icon taller than the menu's line height stretches the cart link, so the menu
+   grows and theme arrows misalign. The negative margins keep its share of the line at 1em, whatever its size. */
+li.wpmenucartli a.wpmenucart-contents .wpmenucart-custom-icon {
+	max-height: min( 2em, 30px ) !important;
+	margin-top: -0.5em;
+	margin-bottom: -0.5em;
+}
