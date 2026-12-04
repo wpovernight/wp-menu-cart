@@ -15,7 +15,10 @@ jQuery(
 		restoreLinkClasses();
 
 		$( document.body ).on( 'wc_fragments_refreshed wc_fragments_loaded', restoreLinkClasses );
-		$( document ).on( 'wpmenucart_ajax_loaded', restoreLinkClasses );
+		// Other handlers of this event (e.g. older Pro versions) replace the cart link again, so restore after them.
+		$( document ).on( 'wpmenucart_ajax_loaded', function() {
+			setTimeout( restoreLinkClasses, 0 );
+		} );
 
 		$( document.body ).on(
 			'click', '.wpmenucart-product-remove', function ( event ) {
