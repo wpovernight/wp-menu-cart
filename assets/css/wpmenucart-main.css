@@ -42,12 +42,15 @@
 * html .wpmenucart .clearfix {height: 1%;}
 .wpmenucart .clearfix {display: block;}
 
-.wpmenucartli {
-	line-height: inherit !important;
-}
-
 /* End hide from IE-mac */
 /* Force Inline Display */
 li.wpmenucartli a.wpmenucart-contents span{
 	display: inline-block !important;
+}
+
+/* An image icon taller than the menu's line height stretches the cart link, so the menu grows and theme arrows
+   misalign. Negative margins of half the 30px icon limit keep it from adding height, without changing its size. */
+li.wpmenucartli a.wpmenucart-contents .wpmenucart-custom-icon {
+	margin-top: -15px;
+	margin-bottom: -15px;
 }
