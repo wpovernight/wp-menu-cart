@@ -226,6 +226,9 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 				$menu_item_classes .= ' ubermenu-target';
 			}
 
+			// wp block specific, the class core puts on every navigation link
+			$menu_item_classes .= ' wp-block-navigation-item__content';
+
 			$menu_item = '<a class="' . $menu_item_classes . '" href="' . $menu_item_href . '" title="' . $menu_item_title . '">';
 
 			$menu_item_a_content = '';
@@ -317,6 +320,51 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 				$common_li_classes_flat = '';
 			}
 			return $common_li_classes_flat;
+		}
+
+		/**
+		 * Add the theme's menu link classes to the cart link, and store them on the cart <li>.
+		 *
+		 * AJAX and fragment refreshes rebuild the link without the menu HTML, so the JS adds the classes
+		 * stored on the <li> back to the new link.
+		 *
+		 * @param  string $cart_html    the cart <li> HTML
+		 * @param  string $link_classes classes the theme puts on its menu links (e.g. Astra's "menu-link")
+		 * @return string
+		 */
+		public function add_link_classes( string $cart_html, string $link_classes ): string {
+			// leave out our own classes and the ones that describe only the placeholder item (its state or submenu)
+			$is_copyable  = function ( string $link_class ): bool {
+				return ! preg_match( '/^(wpmenucart|current|active|is-active|is-open|open|selected|focus|hover)([-_].*)?$/i', $link_class )
+					&& ! preg_match( '/(^|[-_])(has-children|parent|toggle)($|[-_])/i', $link_class );
+			};
+			$link_classes = array_filter( preg_split( '/\s+/', $link_classes, -1, PREG_SPLIT_NO_EMPTY ), $is_copyable );
+			$link_classes = trim( (string) apply_filters( 'wpmenucart_menu_link_classes', implode( ' ', array_unique( $link_classes ) ) ) );
+
+			if ( '' === $link_classes ) {
+				return $cart_html;
+			}
+
+			$link_classes = esc_attr( $link_classes );
+
+			$with_link_classes = preg_replace_callback(
+				'/<a\b[^>]*\bclass=(["\'])[^"\']*\bwpmenucart-contents\b/i',
+				function ( $matches ) use ( $link_classes ) {
+					return $matches[0] . ' ' . $link_classes;
+				},
+				$cart_html,
+				1
+			);
+			$with_link_classes = preg_replace_callback(
+				'/<li\b(?=[^>]*\bwpmenucartli\b)/i',
+				function ( $matches ) use ( $link_classes ) {
+					return $matches[0] . ' data-wpmenucart-link-classes="' . $link_classes . '"';
+				},
+				(string) $with_link_classes,
+				1
+			);
+
+			return ! empty( $with_link_classes ) ? $with_link_classes : $cart_html;
 		}
 
 		/**
