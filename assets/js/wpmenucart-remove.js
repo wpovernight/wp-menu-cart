@@ -3,6 +3,23 @@ jQuery(
 	function ( $ ) {
 		var removalTimers = {};
 
+		// Every cart refresh (WooCommerce fragments, our own AJAX) replaces the cart link but not its <li>,
+		// so the theme's menu link classes stored on the <li> are added back from one place.
+		function restoreLinkClasses() {
+			$( '.wpmenucartli[data-wpmenucart-link-classes]' ).each( function() {
+				$( this ).children( 'a' ).addClass( $( this ).attr( 'data-wpmenucart-link-classes' ) );
+			} );
+		}
+
+		// WooCommerce may have applied its cached fragments before this script ran, so its event is already gone.
+		restoreLinkClasses();
+
+		$( document.body ).on( 'wc_fragments_refreshed wc_fragments_loaded', restoreLinkClasses );
+		// Other handlers of this event (e.g. older Pro versions) replace the cart link again, so restore after them.
+		$( document ).on( 'wpmenucart_ajax_loaded', function() {
+			setTimeout( restoreLinkClasses, 0 );
+		} );
+
 		$( document.body ).on(
 			'click', '.wpmenucart-product-remove', function ( event ) {
 				event.preventDefault();
@@ -168,6 +185,7 @@ jQuery(
 							setTimeout( function() {
 								if ( response.data.menu_cart ) {
 									$( '.wpmenucartli' ).html( response.data.menu_cart );
+									restoreLinkClasses();
 								}
 								if ( $slideout.length && response.data.mini_cart_slideout ) {
 									var newInnerContent = $( response.data.mini_cart_slideout ).find( '.wpmenucart-slideout__panel' ).html();
