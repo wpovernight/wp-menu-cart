@@ -3,6 +3,14 @@ jQuery(
 	function ( $ ) {
 		var removalTimers = {};
 
+		// Removals are sent one at a time: WooCommerce saves the whole cart session at the end of each request,
+		// so two concurrent removals each save a cart that still holds the other item and one comes back.
+		var removalQueue      = [];
+		var queuedKeys        = {};
+		var removalRunning    = false;
+		var pendingCartData   = null;
+		var pendingSettleTime = 0;
+
 		// Every cart refresh (WooCommerce fragments, our own AJAX) replaces the cart link but not its <li>,
 		// so the theme's menu link classes stored on the <li> are added back from one place.
 		function restoreLinkClasses() {
@@ -29,7 +37,7 @@ jQuery(
 				var itemKey    = $removeBtn.data( 'key' );
 				var source     = $removeBtn.data( 'source' );
 
-				if ( ! itemKey || removalTimers[ itemKey ] || $itemRow.hasClass( 'removing' ) ) {
+				if ( ! itemKey || removalTimers[ itemKey ] || queuedKeys[ itemKey ] || $itemRow.hasClass( 'removing' ) ) {
 					return;
 				}
 
@@ -37,6 +45,8 @@ jQuery(
 
 				// Delay actual removal to give the user time to undo
 				removalTimers[ itemKey ] = setTimeout( function() {
+					// The timer has fired, so a later failed removal must not keep blocking a retry of this item
+					delete removalTimers[ itemKey ];
 					performActualRemoval( itemKey, $itemRow, source );
 				}, 1700 );
 			}
@@ -54,18 +64,31 @@ jQuery(
 					delete removalTimers[ itemKey ];
 				}
 
-				$itemRow.removeClass( 'removing collapsing' );
+				resetRow( $itemRow );
 
-				// Reset inline styles set by the JS-driven collapse animation
-				$itemRow.find( '.wpmenucart-slideout__undo-card' ).css( {
-					transform:  '',
-					opacity:    '',
-					background: ''
-				} );
-
-				$itemRow.find( '.wpmenucart-slideout__undo-label' ).css( 'opacity', '' );
+				// An earlier removal may have held back its cart update while this row was pending
+				applyPendingCartData();
 			}
 		);
+
+		/**
+		 * Return a row to its normal state after an undo or a failed removal.
+		 *
+		 * @param {jQuery} $itemRow The cart item row.
+		 * @return {void}
+		 */
+		function resetRow( $itemRow ) {
+			$itemRow.removeClass( 'removing collapsing collapsed' );
+
+			// Reset inline styles set by the JS-driven collapse animation
+			$itemRow.find( '.wpmenucart-slideout__undo-card' ).css( {
+				transform:  '',
+				opacity:    '',
+				background: ''
+			} );
+
+			$itemRow.find( '.wpmenucart-slideout__undo-label' ).css( 'opacity', '' );
+		}
 
 		function animateCollapseCard( $card, onComplete ) {
 			var startTime  = null;
@@ -154,9 +177,7 @@ jQuery(
 		}
 
 		function performActualRemoval( key, $itemRow, source ) {
-			var $slideout = $( '.wpmenucart-slideout' );
-			var $panel    = $slideout.find( '.wpmenucart-slideout__panel' );
-			var $card     = $itemRow.find( '.wpmenucart-slideout__undo-card' );
+			var $card = $itemRow.find( '.wpmenucart-slideout__undo-card' );
 
 			// Bail if already in progress - prevents double-firing from rapid clicks
 			if ( $itemRow.hasClass( 'collapsing' ) ) {
@@ -166,42 +187,127 @@ jQuery(
 			$itemRow.addClass( 'collapsing' );
 
 			animateCollapseCard( $card, function() {
+				// Undo was clicked during the animation, after the delay had already run out
+				if ( ! $itemRow.hasClass( 'removing' ) ) {
+					resetRow( $itemRow );
+					applyPendingCartData();
+					return;
+				}
+
 				$itemRow.addClass( 'collapsed' );
 
-				// Fire AJAX immediately after the visual animation ends,
-				// then wait only for the CSS height collapse before swapping the DOM
-				$.ajax( {
-					type:     'POST',
-					url:      wpmenucart_ajax.ajaxurl,
-					dataType: 'json',
-					data: {
-						security: wpmenucart_ajax.nonce,
-						action:   'wpmenucart_ajax_remove_cart_item',
-						key:      key,
-						source:   source,
-					},
-					success: function( response ) {
-						if ( response && response.success && response.data ) {
-							setTimeout( function() {
-								if ( response.data.menu_cart ) {
-									$( '.wpmenucartli' ).html( response.data.menu_cart );
-									restoreLinkClasses();
-								}
-								if ( $slideout.length && response.data.mini_cart_slideout ) {
-									var newInnerContent = $( response.data.mini_cart_slideout ).find( '.wpmenucart-slideout__panel' ).html();
-									$panel.html( newInnerContent );
-								}
-								$( document ).trigger( 'wpmenucart_update_cart_ajax' );
-							}, 420 );
-						} else {
-							$itemRow.removeClass( 'removing collapsing collapsed' );
-						}
-					},
-					error: function() {
-						$itemRow.removeClass( 'removing collapsing collapsed' );
-					}
-				} );
+				// Wait only for the CSS height collapse before swapping the DOM
+				queueRemoval( key, $itemRow, source, 420 );
 			} );
+		}
+
+		/**
+		 * Add a removal request to the queue and start it if no other removal is running.
+		 *
+		 * @param {string} key        The cart item key (WooCommerce) or download ID (EDD).
+		 * @param {jQuery} $itemRow   The cart item row.
+		 * @param {string} source     The template slug the remove button came from.
+		 * @param {number} settleTime Milliseconds to wait before swapping the DOM, so row animations can finish.
+		 * @return {void}
+		 */
+		function queueRemoval( key, $itemRow, source, settleTime ) {
+			queuedKeys[ key ] = true;
+			removalQueue.push( { key: key, $itemRow: $itemRow, source: source, settleTime: settleTime } );
+
+			if ( ! removalRunning ) {
+				runNextRemoval();
+			}
+		}
+
+		/**
+		 * Send the next queued removal, or update the cart once the queue is empty.
+		 *
+		 * @return {void}
+		 */
+		function runNextRemoval() {
+			var removal = removalQueue.shift();
+
+			if ( ! removal ) {
+				removalRunning = false;
+				applyPendingCartData();
+				return;
+			}
+
+			removalRunning = true;
+
+			$.ajax( {
+				type:     'POST',
+				url:      wpmenucart_ajax.ajaxurl,
+				dataType: 'json',
+				data: {
+					security: wpmenucart_ajax.nonce,
+					action:   'wpmenucart_ajax_remove_cart_item',
+					key:      removal.key,
+					source:   removal.source,
+				}
+			} ).done( function( response ) {
+				if ( response && response.success && response.data ) {
+					// Each response holds the cart after every earlier removal, so only the latest is kept
+					pendingCartData   = response.data;
+					pendingSettleTime = Math.max( pendingSettleTime, removal.settleTime );
+				} else {
+					resetRow( removal.$itemRow );
+				}
+			} ).fail( function() {
+				resetRow( removal.$itemRow );
+			} ).always( function() {
+				delete queuedKeys[ removal.key ];
+				runNextRemoval();
+			} );
+		}
+
+		/**
+		 * Whether any row is still on its way to removal: in its undo delay, animating, queued or being sent.
+		 *
+		 * @return {boolean}
+		 */
+		function isRemovalPending() {
+			return removalRunning ||
+				! $.isEmptyObject( removalTimers ) ||
+				$( '.wpmenucart-submenu-item.collapsing' ).not( '.collapsed' ).length > 0;
+		}
+
+		/**
+		 * Replace the cart markup with the latest removal response.
+		 *
+		 * Waits until no removal is pending: re-rendering earlier would bring back rows still on their way out.
+		 *
+		 * @return {void}
+		 */
+		function applyPendingCartData() {
+			if ( ! pendingCartData ) {
+				return;
+			}
+
+			setTimeout( function() {
+				// The last pending removal calls this again when it is done
+				if ( isRemovalPending() || ! pendingCartData ) {
+					return;
+				}
+
+				var data = pendingCartData;
+
+				pendingCartData   = null;
+				pendingSettleTime = 0;
+
+				if ( data.menu_cart ) {
+					$( '.wpmenucartli' ).html( data.menu_cart );
+					restoreLinkClasses();
+				}
+
+				var $panel = $( '.wpmenucart-slideout .wpmenucart-slideout__panel' );
+
+				if ( $panel.length && data.mini_cart_slideout ) {
+					$panel.html( $( data.mini_cart_slideout ).find( '.wpmenucart-slideout__panel' ).html() );
+				}
+
+				$( document ).trigger( 'wpmenucart_update_cart_ajax' );
+			}, pendingSettleTime );
 		}
 	}
 );
