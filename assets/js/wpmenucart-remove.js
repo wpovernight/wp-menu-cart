@@ -43,6 +43,12 @@ jQuery(
 
 				$itemRow.addClass( 'removing' );
 
+				// Rows without an undo card (e.g. the dropdown) offer nothing to wait for
+				if ( ! $itemRow.find( '.wpmenucart-slideout__undo-card' ).length ) {
+					queueRemoval( itemKey, $itemRow, source, 0 );
+					return;
+				}
+
 				// Delay actual removal to give the user time to undo
 				removalTimers[ itemKey ] = setTimeout( function() {
 					// The timer has fired, so a later failed removal must not keep blocking a retry of this item
