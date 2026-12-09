@@ -16,8 +16,6 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 		 * Constructor.
 		 */
 		public function __construct() {
-			$this->filter_nav_menus();
-
 			// AJAX
 			add_action( 'wp_ajax_wpmenucart_ajax', array( $this, 'wpmenucart_ajax' ), 0 );
 			add_action( 'wp_ajax_nopriv_wpmenucart_ajax', array( $this, 'wpmenucart_ajax' ), 0 );
@@ -113,66 +111,6 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 			}
 
 			die();
-		}
-
-		/**
-		 * Add filters to selected menus to add cart item <li>.
-		 *
-		 * Legacy slug-based approach, kept as a fallback for sites that have not
-		 * yet migrated to the nav menu item approach. Skipped once migration has run
-		 * and skipped for any menu that already has a real cart item to avoid
-		 * rendering the cart twice.
-		 * 
-		 * @return null|void
-		 */
-		public function filter_nav_menus() {
-			// Exit if no shop class is active.
-			if ( ! isset( WPO_Menu_Cart()->shop ) ) {
-				return;
-			}
-
-			// Exit once migration to real nav menu items has run.
-			if ( get_option( 'wpo_wpmenucart_nav_menu_migrated' ) ) {
-				return;
-			}
-
-			// Exit if no menus set.
-			if ( ! isset( WPO_Menu_Cart()->main_settings['menu_slugs'] ) || empty( WPO_Menu_Cart()->main_settings['menu_slugs'] ) ) {
-				return;
-			}
-
-			$menu_slug = WPO_Menu_Cart()->main_settings['menu_slugs'][1];
-
-			if ( '0' === $menu_slug ) {
-				return;
-			}
-
-			// Skip if a real Menu Cart item already exists in this menu.
-			if ( isset( WPO_Menu_Cart()->nav_menu ) && WPO_Menu_Cart()->nav_menu->menu_has_cart_item( $menu_slug ) ) {
-				return;
-			}
-
-			add_filter( 'wp_nav_menu_' . $menu_slug . '_items', array( $this, 'add_itemcart_to_menu' ), 10, 2 );
-		}
-
-		/**
-		 * Add Menu Cart to menu.
-		 * 
-		 * @param string $items Menu list items.
-		 *
-		 * @return string
-		 */
-		public function add_itemcart_to_menu( string $items ): string {
-			$common_classes = $this->get_common_li_classes( $items );
-			$menu_item_li   = $this->generate_menu_item_li( $common_classes, 'classic' );
-
-			if ( apply_filters( 'wpmenucart_prepend_menu_item', false ) ) {
-				$items = apply_filters( 'wpmenucart_menu_item_wrapper', $menu_item_li ) . $items;
-			} else {
-				$items .= apply_filters( 'wpmenucart_menu_item_wrapper', $menu_item_li );
-			}
-
-			return $items;
 		}
 
 		/**
