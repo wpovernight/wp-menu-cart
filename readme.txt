@@ -5,7 +5,7 @@ Tags: woocommerce, edd, menu, cart, shopping cart
 Requires at least: 3.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.2.1
+Stable tag: 3.2.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -84,6 +84,12 @@ Once the plugin is activated navigate to Settings > Menu Cart Setup. Select your
 == Frequently Asked Questions ==
 
 == Changelog ==
+
+= 3.2.2 (2026-12-07) =
+* Fix: Make the menu cart item match the theme's menu link classes and alignment
+* Fix: Show update notice instead of Pro upsell on icon style templates for Pro < 5.1.0
+* Translations: Updated translation template (POT)
+* Tested up to WooCommerce 11.3
 
 = 3.2.1 (2026-10-19) =
 * Fix: Harden escaping of cart item data in the cart slide-out
