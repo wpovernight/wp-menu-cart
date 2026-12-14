@@ -1,15 +1,15 @@
 // used when the plugin setting is enabled
 jQuery(
 	function ( $ ) {
-		var removalTimers = {};
+		const removalTimers = {};
 
 		// Removals are sent one at a time: WooCommerce saves the whole cart session at the end of each request,
 		// so two concurrent removals each save a cart that still holds the other item and one comes back.
-		var removalQueue      = [];
-		var queuedKeys        = {};
-		var removalRunning    = false;
-		var pendingCartData   = null;
-		var pendingSettleTime = 0;
+		const removalQueue    = [];
+		const queuedKeys      = {};
+		let removalRunning    = false;
+		let pendingCartData   = null;
+		let pendingSettleTime = 0;
 
 		// Every cart refresh (WooCommerce fragments, our own AJAX) replaces the cart link but not its <li>,
 		// so the theme's menu link classes stored on the <li> are added back from one place.
@@ -32,10 +32,10 @@ jQuery(
 			'click', '.wpmenucart-product-remove', function ( event ) {
 				event.preventDefault();
 
-				var $removeBtn = $( this );
-				var $itemRow   = $removeBtn.closest( '.wpmenucart-submenu-item' );
-				var itemKey    = $removeBtn.data( 'key' );
-				var source     = $removeBtn.data( 'source' );
+				const $removeBtn = $( this );
+				const $itemRow   = $removeBtn.closest( '.wpmenucart-submenu-item' );
+				const itemKey    = $removeBtn.data( 'key' );
+				const source     = $removeBtn.data( 'source' );
 
 				if ( ! itemKey || removalTimers[ itemKey ] || queuedKeys[ itemKey ] || $itemRow.hasClass( 'removing' ) ) {
 					return;
@@ -62,8 +62,8 @@ jQuery(
 			'click', '.wpmenucart-undo-button', function( event ) {
 				event.preventDefault();
 
-				var $itemRow = $( this ).closest( '.wpmenucart-slideout__item' );
-				var itemKey  = $itemRow.find( '.wpmenucart-product-remove' ).data( 'key' );
+				const $itemRow = $( this ).closest( '.wpmenucart-slideout__item' );
+				const itemKey  = $itemRow.find( '.wpmenucart-product-remove' ).data( 'key' );
 
 				if ( removalTimers[ itemKey ] ) {
 					clearTimeout( removalTimers[ itemKey ] );
@@ -183,7 +183,7 @@ jQuery(
 		}
 
 		function performActualRemoval( key, $itemRow, source ) {
-			var $card = $itemRow.find( '.wpmenucart-slideout__undo-card' );
+			const $card = $itemRow.find( '.wpmenucart-slideout__undo-card' );
 
 			// Bail if already in progress - prevents double-firing from rapid clicks
 			if ( $itemRow.hasClass( 'collapsing' ) ) {
@@ -231,7 +231,7 @@ jQuery(
 		 * @return {void}
 		 */
 		function runNextRemoval() {
-			var removal = removalQueue.shift();
+			const removal = removalQueue.shift();
 
 			if ( ! removal ) {
 				removalRunning = false;
@@ -296,7 +296,7 @@ jQuery(
 					return;
 				}
 
-				var data = pendingCartData;
+				const data = pendingCartData;
 
 				pendingCartData   = null;
 				pendingSettleTime = 0;
@@ -306,7 +306,7 @@ jQuery(
 					restoreLinkClasses();
 				}
 
-				var $panel = $( '.wpmenucart-slideout .wpmenucart-slideout__panel' );
+				const $panel = $( '.wpmenucart-slideout .wpmenucart-slideout__panel' );
 
 				if ( $panel.length && data.mini_cart_slideout ) {
 					$panel.html( $( data.mini_cart_slideout ).find( '.wpmenucart-slideout__panel' ).html() );
