@@ -1,12 +1,12 @@
 // used when the plugin setting is enabled
 jQuery(
 	function ( $ ) {
-		const removalTimers = {};
+		// Keyed by row element: EDD rows of one download share a key
+		const removalTimers = new Map();
 
 		// Removals are sent one at a time: WooCommerce saves the whole cart session at the end of each request,
 		// so two concurrent removals each save a cart that still holds the other item and one comes back.
 		const removalQueue    = [];
-		const queuedKeys      = {};
 		let removalRunning    = false;
 		let pendingCartData   = null;
 		let pendingSettleTime = 0;
@@ -37,7 +37,7 @@ jQuery(
 				const itemKey    = $removeBtn.data( 'key' );
 				const source     = $removeBtn.data( 'source' );
 
-				if ( ! itemKey || removalTimers[ itemKey ] || queuedKeys[ itemKey ] || $itemRow.hasClass( 'removing' ) ) {
+				if ( ! itemKey || $itemRow.hasClass( 'removing' ) ) {
 					return;
 				}
 
@@ -50,11 +50,10 @@ jQuery(
 				}
 
 				// Delay actual removal to give the user time to undo
-				removalTimers[ itemKey ] = setTimeout( function() {
-					// The timer has fired, so a later failed removal must not keep blocking a retry of this item
-					delete removalTimers[ itemKey ];
+				removalTimers.set( $itemRow[ 0 ], setTimeout( function() {
+					removalTimers.delete( $itemRow[ 0 ] );
 					performActualRemoval( itemKey, $itemRow, source );
-				}, 1700 );
+				}, 1700 ) );
 			}
 		);
 
@@ -63,12 +62,9 @@ jQuery(
 				event.preventDefault();
 
 				const $itemRow = $( this ).closest( '.wpmenucart-slideout__item' );
-				const itemKey  = $itemRow.find( '.wpmenucart-product-remove' ).data( 'key' );
 
-				if ( removalTimers[ itemKey ] ) {
-					clearTimeout( removalTimers[ itemKey ] );
-					delete removalTimers[ itemKey ];
-				}
+				clearTimeout( removalTimers.get( $itemRow[ 0 ] ) );
+				removalTimers.delete( $itemRow[ 0 ] );
 
 				resetRow( $itemRow );
 
@@ -217,7 +213,6 @@ jQuery(
 		 * @return {void}
 		 */
 		function queueRemoval( key, $itemRow, source, settleTime ) {
-			queuedKeys[ key ] = true;
 			removalQueue.push( { key: key, $itemRow: $itemRow, source: source, settleTime: settleTime } );
 
 			if ( ! removalRunning ) {
@@ -262,7 +257,6 @@ jQuery(
 			} ).fail( function() {
 				resetRow( removal.$itemRow );
 			} ).always( function() {
-				delete queuedKeys[ removal.key ];
 				runNextRemoval();
 			} );
 		}
@@ -274,7 +268,7 @@ jQuery(
 		 */
 		function isRemovalPending() {
 			return removalRunning ||
-				! $.isEmptyObject( removalTimers ) ||
+				removalTimers.size > 0 ||
 				$( '.wpmenucart-submenu-item.collapsing' ).not( '.collapsed' ).length > 0;
 		}
 
