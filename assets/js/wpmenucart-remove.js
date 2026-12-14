@@ -204,7 +204,7 @@ jQuery(
 		}
 
 		/**
-		 * Add a removal request to the queue and start it if no other removal is running.
+		 * Remove a row's cart item and reset the row if that fails.
 		 *
 		 * @param {string} key        The cart item key (WooCommerce) or download ID (EDD).
 		 * @param {jQuery} $itemRow   The cart item row.
@@ -213,12 +213,39 @@ jQuery(
 		 * @return {void}
 		 */
 		function queueRemoval( key, $itemRow, source, settleTime ) {
-			removalQueue.push( { key: key, $itemRow: $itemRow, source: source, settleTime: settleTime } );
+			sendRemovalRequest( key, source ).done( function( response ) {
+				if ( response && response.success && response.data ) {
+					// Each response holds the cart after every earlier removal, so only the latest is kept
+					pendingCartData   = response.data;
+					pendingSettleTime = Math.max( pendingSettleTime, settleTime );
+				} else {
+					resetRow( $itemRow );
+				}
+			} ).fail( function() {
+				resetRow( $itemRow );
+			} ).always( applyPendingCartData );
+		}
+
+		/**
+		 * Queue a removal request. Also used by add-ons, so that all removals share one queue.
+		 *
+		 * @param {string} key    The cart item key (WooCommerce) or download ID (EDD).
+		 * @param {string} source The template slug the remove button came from.
+		 * @return {Promise} Settles with the AJAX response of this removal.
+		 */
+		function sendRemovalRequest( key, source ) {
+			const deferred = $.Deferred();
+
+			removalQueue.push( { key: key, source: source, deferred: deferred } );
 
 			if ( ! removalRunning ) {
 				runNextRemoval();
 			}
+
+			return deferred.promise();
 		}
+
+		window.wpmenucartRemoveCartItem = sendRemovalRequest;
 
 		/**
 		 * Send the next queued removal, or update the cart once the queue is empty.
@@ -230,7 +257,8 @@ jQuery(
 
 			if ( ! removal ) {
 				removalRunning = false;
-				applyPendingCartData();
+				// Deferred so the last caller's callback has recorded how long its row needs to settle
+				setTimeout( applyPendingCartData, 0 );
 				return;
 			}
 
@@ -247,18 +275,15 @@ jQuery(
 					source:   removal.source,
 				}
 			} ).done( function( response ) {
-				if ( response && response.success && response.data ) {
-					// Each response holds the cart after every earlier removal, so only the latest is kept
-					pendingCartData   = response.data;
-					pendingSettleTime = Math.max( pendingSettleTime, removal.settleTime );
-				} else {
-					resetRow( removal.$itemRow );
+				// A held back update is older than this response, whoever asked for this removal
+				if ( pendingCartData && response && response.success && response.data ) {
+					pendingCartData = response.data;
 				}
-			} ).fail( function() {
-				resetRow( removal.$itemRow );
-			} ).always( function() {
-				runNextRemoval();
-			} );
+			} )
+				// Before the caller's callbacks, so an error in one of them cannot stall the queue
+				.always( runNextRemoval )
+				.done( removal.deferred.resolve )
+				.fail( removal.deferred.reject );
 		}
 
 		/**
