@@ -36,6 +36,7 @@ jQuery(
 				const $itemRow   = $removeBtn.closest( '.wpmenucart-submenu-item' );
 				const itemKey    = $removeBtn.data( 'key' );
 				const source     = $removeBtn.data( 'source' );
+				const priceId    = $removeBtn.data( 'price-id' );
 
 				if ( ! itemKey || $itemRow.hasClass( 'removing' ) ) {
 					return;
@@ -45,14 +46,14 @@ jQuery(
 
 				// Rows without an undo card (e.g. the dropdown) offer nothing to wait for
 				if ( ! $itemRow.find( '.wpmenucart-slideout__undo-card' ).length ) {
-					queueRemoval( itemKey, $itemRow, source, 0 );
+					queueRemoval( itemKey, $itemRow, source, 0, priceId );
 					return;
 				}
 
 				// Delay actual removal to give the user time to undo
 				removalTimers.set( $itemRow[ 0 ], setTimeout( function() {
 					removalTimers.delete( $itemRow[ 0 ] );
-					performActualRemoval( itemKey, $itemRow, source );
+					performActualRemoval( itemKey, $itemRow, source, priceId );
 				}, 1700 ) );
 			}
 		);
@@ -178,7 +179,7 @@ jQuery(
 			requestAnimationFrame( step );
 		}
 
-		function performActualRemoval( key, $itemRow, source ) {
+		function performActualRemoval( key, $itemRow, source, priceId ) {
 			const $card = $itemRow.find( '.wpmenucart-slideout__undo-card' );
 
 			// Bail if already in progress - prevents double-firing from rapid clicks
@@ -199,7 +200,7 @@ jQuery(
 				$itemRow.addClass( 'collapsed' );
 
 				// Wait only for the CSS height collapse before swapping the DOM
-				queueRemoval( key, $itemRow, source, 420 );
+				queueRemoval( key, $itemRow, source, 420, priceId );
 			} );
 		}
 
@@ -210,10 +211,11 @@ jQuery(
 		 * @param {jQuery} $itemRow   The cart item row.
 		 * @param {string} source     The template slug the remove button came from.
 		 * @param {number} settleTime Milliseconds to wait before swapping the DOM, so row animations can finish.
+		 * @param {number} priceId    The EDD price option of the row, if it has one.
 		 * @return {void}
 		 */
-		function queueRemoval( key, $itemRow, source, settleTime ) {
-			sendRemovalRequest( key, source ).done( function( response ) {
+		function queueRemoval( key, $itemRow, source, settleTime, priceId ) {
+			sendRemovalRequest( key, source, priceId ).done( function( response ) {
 				if ( response && response.success && response.data ) {
 					// Each response holds the cart after every earlier removal, so only the latest is kept
 					pendingCartData   = response.data;
@@ -230,13 +232,14 @@ jQuery(
 		 * Queue a removal request. Also used by add-ons, so that all removals share one queue.
 		 *
 		 * @param {string} key    The cart item key (WooCommerce) or download ID (EDD).
-		 * @param {string} source The template slug the remove button came from.
+		 * @param {string} source  The template slug the remove button came from.
+		 * @param {number} priceId The EDD price option of the row, if it has one.
 		 * @return {Promise} Settles with the AJAX response of this removal.
 		 */
-		function sendRemovalRequest( key, source ) {
+		function sendRemovalRequest( key, source, priceId ) {
 			const deferred = $.Deferred();
 
-			removalQueue.push( { key: key, source: source, deferred: deferred } );
+			removalQueue.push( { key: key, source: source, priceId: priceId, deferred: deferred } );
 
 			if ( ! removalRunning ) {
 				runNextRemoval();
@@ -264,16 +267,22 @@ jQuery(
 
 			removalRunning = true;
 
+			const data = {
+				security: wpmenucart_ajax.nonce,
+				action:   'wpmenucart_ajax_remove_cart_item',
+				key:      removal.key,
+				source:   removal.source,
+			};
+
+			if ( undefined !== removal.priceId ) {
+				data.price_id = removal.priceId;
+			}
+
 			$.ajax( {
 				type:     'POST',
 				url:      wpmenucart_ajax.ajaxurl,
 				dataType: 'json',
-				data: {
-					security: wpmenucart_ajax.nonce,
-					action:   'wpmenucart_ajax_remove_cart_item',
-					key:      removal.key,
-					source:   removal.source,
-				}
+				data:     data
 			} ).done( function( response ) {
 				// A held back update is older than this response, whoever asked for this removal
 				if ( pendingCartData && response && response.success && response.data ) {
