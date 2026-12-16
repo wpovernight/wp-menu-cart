@@ -692,8 +692,8 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 			return apply_filters( 'wpo_wpmenucart_cart_mode_options', array(
 				array(
 					'value'       => 'none',
-					'name'        => __( 'None', 'wp-menu-cart' ),
-					'description' => __( 'Don\'t use a template', 'wp-menu-cart' ),
+					'name'        => __( 'Menu only', 'wp-menu-cart' ),
+					'description' => __( 'Cart shows in your menu', 'wp-menu-cart' ),
 				),
 				array(
 					'value'       => 'sidebar',
