@@ -247,16 +247,25 @@ if ( ! class_exists( 'WpMenuCart_Data' ) ) :
 		 * @return string|null
 		 */
 		public function submenu_item_remove( array $submenu_item_data ) {
+			$price_id = null;
+
 			if ( ! empty( $submenu_item_data['cart_item']['key'] ) ) {      // WC
 				$key = $submenu_item_data['cart_item']['key'];
 			} elseif ( ! empty( $submenu_item_data['cart_item']['id'] ) ) { // EDD
 				$key = $submenu_item_data['cart_item']['id'];
+
+				// Price options of one download are separate cart rows that share the download ID
+				if ( function_exists( 'edd_get_cart_item_price_id' ) ) {
+					$price_id = edd_get_cart_item_price_id( $submenu_item_data['cart_item'] );
+				}
 			} else {
 				$key = null;
 			}
 
+			$price_id_attribute = is_numeric( $price_id ) ? ' data-price-id="' . esc_attr( $price_id ) . '"' : '';
+
 			// Render empty div; icon provided via CSS background-image to avoid sanitization stripping inline SVG
-			$submenu_item_remove = '<div class="wpmenucart-product-remove" data-key="' . esc_attr( $key ?? '' ) . '" data-source="' . esc_attr( $this->template_slug ) . '" aria-label="' . esc_attr__( 'Remove cart item', 'wp-menu-cart' ) . '"></div>';
+			$submenu_item_remove = '<div class="wpmenucart-product-remove" data-key="' . esc_attr( $key ?? '' ) . '"' . $price_id_attribute . ' data-source="' . esc_attr( $this->template_slug ) . '" aria-label="' . esc_attr__( 'Remove cart item', 'wp-menu-cart' ) . '"></div>';
 
 			// Don't show remove button if a shop is not active
 			if ( ! WPO_Menu_Cart()->is_shop_active() ) {

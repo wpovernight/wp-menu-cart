@@ -82,19 +82,21 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 				if ( 'WC' === WPO_Menu_Cart()->get_active_shop() ) {
 					$output = WC()->cart->remove_cart_item( $cart_item_key );
 				} elseif ( 'EDD' === WPO_Menu_Cart()->get_active_shop() ) {
-					$cart_contents = edd_get_cart_contents();
+					// Price options of one download are separate rows with the same download ID. Without a price option
+					// (older buttons, e.g. Pro's dropdown) the first row of the download is removed.
+					$options  = isset( $_REQUEST['price_id'] ) && is_numeric( $_REQUEST['price_id'] )
+						? array( 'price_id' => absint( $_REQUEST['price_id'] ) )
+						: array();
+					$position = (string) absint( $cart_item_key ) === $cart_item_key
+						? edd_get_item_position_in_cart( absint( $cart_item_key ), $options )
+						: false;
 
-					if ( ! empty( $cart_contents ) ) {
-						foreach ( $cart_contents as $key => $cart_item ) {
-							if ( ! empty( $cart_item ) && isset( $cart_item['id'] ) && (string) $cart_item['id'] === $cart_item_key ) {
-								edd_remove_from_cart( $key );
-								$output = true;
-								break;
-							}
-						}
+					if ( false !== $position ) {
+						edd_remove_from_cart( $position );
+						$output = true;
 					}
 				}
-			
+
 				if ( $output ) {
 					$response['menu_cart'] = $this->wpmenucart_menu_item();
 					// Include slide-out content for sidebar mode
@@ -426,7 +428,7 @@ if ( ! class_exists( 'WpMenuCart_Main' ) ) :
 		 */
 		private function get_slideout_allowed_html(): array {
 			return array(
-				'div'    => array( 'class' => true, 'role' => true, 'aria-modal' => true, 'aria-label' => true, 'data-key' => true, 'data-source' => true, 'data-cart-count' => true, 'tabindex' => true ),
+				'div'    => array( 'class' => true, 'role' => true, 'aria-modal' => true, 'aria-label' => true, 'data-key' => true, 'data-price-id' => true, 'data-source' => true, 'data-cart-count' => true, 'tabindex' => true ),
 				'ul'     => array( 'class' => true, 'style' => true ),
 				'li'     => array( 'class' => true ),
 				'h2'     => array( 'class' => true ),

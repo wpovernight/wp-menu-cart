@@ -57,8 +57,19 @@ jQuery(
 			wpmenucart_ajax_timer = setTimeout(WPMenucart_Load_AJAX, 1000);
 		}
 
+		// Replacing the sidebar under a row that is being removed would take away its Undo
+		function WPMenucart_Removal_Pending()
+		{
+			return $( '.wpmenucart-slideout .wpmenucart-submenu-item.removing' ).length > 0;
+		}
+
 		function WPMenucart_Load_AJAX()
 		{
+			if ( WPMenucart_Removal_Pending() ) {
+				WPMenucart_Timeout();
+				return;
+			}
+
 			let data = {
 				security: wpmenucart_ajax.nonce,
 				action:   wpmenucart_ajax.action,
@@ -70,6 +81,12 @@ jQuery(
 				data:    data,
 				success: function( response ) {
 					if ( typeof response !== 'object' || response === null || ! response.data ) {
+						return;
+					}
+
+					// A row was clicked while this request was running
+					if ( WPMenucart_Removal_Pending() ) {
+						WPMenucart_Timeout();
 						return;
 					}
 
