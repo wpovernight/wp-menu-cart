@@ -565,21 +565,36 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 		/**
 		 * Render a Cart Display Modes-style sub-panel.
 		 *
-		 * @param  string   $context       'desktop', 'mobile', or another data-context value.
-		 * @param  string   $mode          The mode value this sub-panel belongs to, e.g. 'sidebar'.
-		 * @param  string   $title         The sub-panel's header title. Empty string skips the header entirely.
-		 * @param  callable $render_fields Callable that renders the field rows inside .wpmenucart-subpanel__fields.
-		 * @param  string   $option_key    The option array key holding the controlling value. Defaults to '{$context}_cart_mode'.
-		 * @param  string   $fields_class  Optional extra class on .wpmenucart-subpanel__fields, e.g. '--grid'.
+		 * @param  string   $context            'desktop', 'mobile', or another data-context value.
+		 * @param  string   $mode               The mode value this sub-panel belongs to, e.g. 'sidebar'.
+		 * @param  string   $title              The sub-panel's header title. Empty string skips the header entirely.
+		 * @param  callable $render_fields      Callable that renders the field rows inside the fields wrapper.
+		 * @param  string   $option_key         Option key of the controlling value. Defaults to '{$context}_cart_mode'.
+		 * @param  string   $fields_class       Optional extra class on .wpmenucart-subpanel__fields, e.g. '--grid'.
+		 * @param  bool     $keep_current_value Keep the sub-panel's values when it is hidden by a mode switch.
 		 * @return void
 		 */
-		protected function render_mode_subpanel( string $context, string $mode, string $title, callable $render_fields, string $option_key = '', string $fields_class = '' ): void {
+		protected function render_mode_subpanel(
+			string $context,
+			string $mode,
+			string $title,
+			callable $render_fields,
+			string $option_key = '',
+			string $fields_class = '',
+			bool $keep_current_value = false
+		): void {
 			$option_key = $option_key ?: $context . '_cart_mode';
 
-			$subpanel_attributes = $this->normalize_custom_attributes( array(
+			$subpanel_attributes = array(
 				'data-show_for_option_name'   => WpMenuCart_Settings::OPTION_NAME . '[' . $option_key . ']',
 				'data-show_for_option_values' => wp_json_encode( array( $mode ) ),
-			) );
+			);
+
+			if ( $keep_current_value ) {
+				$subpanel_attributes['data-keep_current_value'] = 'true';
+			}
+
+			$subpanel_attributes = $this->normalize_custom_attributes( $subpanel_attributes );
 
 			printf(
 				'<div class="wpmenucart-subpanel" data-context="%s" data-mode="%s" %s>',
