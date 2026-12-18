@@ -688,7 +688,7 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 		protected function render_subpanel_field_row(
 			string $label,
 			callable $callback,
-			$description = null,
+			?string $description = null,
 			string $tooltip = ''
 		): void {
 			echo '<div class="wpmenucart-subpanel__row">';
