@@ -418,10 +418,8 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 			}
 			echo '<span class="wpmenucart-custom-field-row__label-row">';
 			printf( '<strong class="wpmenucart-custom-field-row__label">%s</strong>', esc_html( $label ) );
-			if ( $show_info_icon && $tooltip ) {
-				printf( '<span class="wpmenucart-custom-field-row__info-icon" title="%s" aria-hidden="true">', esc_attr( $tooltip ) );
-				$this->render_svg( 'info.svg' );
-				echo '</span>';
+			if ( $show_info_icon ) {
+				$this->render_info_icon( $tooltip );
 			}
 			echo '</span>';
 			if ( $description ) {
@@ -567,21 +565,36 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 		/**
 		 * Render a Cart Display Modes-style sub-panel.
 		 *
-		 * @param  string   $context       'desktop', 'mobile', or another data-context value.
-		 * @param  string   $mode          The mode value this sub-panel belongs to, e.g. 'sidebar'.
-		 * @param  string   $title         The sub-panel's header title. Empty string skips the header entirely.
-		 * @param  callable $render_fields Callable that renders the field rows inside .wpmenucart-subpanel__fields.
-		 * @param  string   $option_key    The option array key holding the controlling value. Defaults to '{$context}_cart_mode'.
-		 * @param  string   $fields_class  Optional extra class on .wpmenucart-subpanel__fields, e.g. '--grid'.
+		 * @param  string   $context            'desktop', 'mobile', or another data-context value.
+		 * @param  string   $mode               The mode value this sub-panel belongs to, e.g. 'sidebar'.
+		 * @param  string   $title              The sub-panel's header title. Empty string skips the header entirely.
+		 * @param  callable $render_fields      Callable that renders the field rows inside the fields wrapper.
+		 * @param  string   $option_key         Option key of the controlling value. Defaults to '{$context}_cart_mode'.
+		 * @param  string   $fields_class       Optional extra class on .wpmenucart-subpanel__fields, e.g. '--grid'.
+		 * @param  bool     $keep_current_value Keep the sub-panel's values when it is hidden by a mode switch.
 		 * @return void
 		 */
-		protected function render_mode_subpanel( string $context, string $mode, string $title, callable $render_fields, string $option_key = '', string $fields_class = '' ): void {
+		protected function render_mode_subpanel(
+			string $context,
+			string $mode,
+			string $title,
+			callable $render_fields,
+			string $option_key = '',
+			string $fields_class = '',
+			bool $keep_current_value = false
+		): void {
 			$option_key = $option_key ?: $context . '_cart_mode';
 
-			$subpanel_attributes = $this->normalize_custom_attributes( array(
+			$subpanel_attributes = array(
 				'data-show_for_option_name'   => WpMenuCart_Settings::OPTION_NAME . '[' . $option_key . ']',
 				'data-show_for_option_values' => wp_json_encode( array( $mode ) ),
-			) );
+			);
+
+			if ( $keep_current_value ) {
+				$subpanel_attributes['data-keep_current_value'] = 'true';
+			}
+
+			$subpanel_attributes = $this->normalize_custom_attributes( $subpanel_attributes );
 
 			printf(
 				'<div class="wpmenucart-subpanel" data-context="%s" data-mode="%s" %s>',
@@ -669,11 +682,20 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 		 * @param  string      $label       The translated field label.
 		 * @param  callable    $callback    Callable that renders the field input HTML.
 		 * @param  string|null $description The description of the field that goes outside the __field div.
+		 * @param  string      $tooltip     Optional tooltip text. Prints an info icon after the label when not empty.
 		 * @return void
 		 */
-		protected function render_subpanel_field_row( string $label, callable $callback, $description = null ): void {
+		protected function render_subpanel_field_row(
+			string $label,
+			callable $callback,
+			?string $description = null,
+			string $tooltip = ''
+		): void {
 			echo '<div class="wpmenucart-subpanel__row">';
-			printf( '<span class="wpmenucart-subpanel__label">%s</span>', esc_html( $label ) );
+			echo '<span class="wpmenucart-subpanel__label">';
+			echo esc_html( $label );
+			$this->render_info_icon( $tooltip );
+			echo '</span>';
 			echo '<div class="wpmenucart-subpanel__field">';
 			$callback();
 			echo '</div>';
@@ -1018,6 +1040,26 @@ if ( ! class_exists( 'WpMenuCart_Settings_Callbacks' ) ) :
 		 */
 		protected function render_svg( string $filename ): void {
 			echo $this->get_svg( $filename ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG loaded from plugin directory.
+		}
+
+		/**
+		 * Render the info icon with a tooltip, shared by the custom field rows and the sub-panel field rows.
+		 *
+		 * @param  string $tooltip The translated tooltip text. Prints nothing if empty.
+		 * @return void
+		 */
+		protected function render_info_icon( string $tooltip ): void {
+			if ( '' === $tooltip ) {
+				return;
+			}
+
+			// role and aria-label expose the text to screen readers, which title alone does not.
+			printf(
+				'<span class="wpmenucart-custom-field-row__info-icon" title="%1$s" role="img" aria-label="%1$s">',
+				esc_attr( $tooltip )
+			);
+			$this->render_svg( 'info.svg' );
+			echo '</span>';
 		}
 
 		/**

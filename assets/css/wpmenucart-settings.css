@@ -683,6 +683,11 @@ input[type="color"].wpmenucart-color-swatch-field__input {
 	font-size: 15px;
 	line-height: 1;
 }
+.wpmenucart-subpanel__label .wpmenucart-custom-field-row__info-icon {
+	display: inline-flex;
+	margin-inline-start: 6px;
+	vertical-align: middle;
+}
 .wpmenucart-custom-field-row__label {
 	font-size: 14px;
 	font-weight: 600;
